@@ -2,5 +2,6 @@
   "resource": "filme",
   "title": "titlu",
   "done": "vazut",
-  "sample": { "tip": "serial", "an": 2020 }
+  "sample": { "tip": "serial", "an": 2020, "gen_id": 1 },
+  "categories": "genuri"
 }

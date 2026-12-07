@@ -3,7 +3,13 @@ import { useOutletContext } from "react-router-dom";
 import FilmList from "../components/FilmList.jsx";
 import Poza from "../components/Poza.jsx";
 import FilmForm from "../components/FilmForm.jsx";
-import { createFilm, deleteFilm, fetchFilme, updateFilm } from "../api.js";
+import {
+  createFilm,
+  deleteFilm,
+  fetchFilme,
+  fetchGenuri,
+  updateFilm,
+} from "../api.js";
 import { ETICHETE_TIP } from "../constants.js";
 import { acumZile, formatDurata } from "../utils.js";
 import styles from "./FilmePage.module.css";
@@ -22,6 +28,7 @@ function alegeLaIntamplare(lista) {
 
 export default function FilmePage() {
   const [filme, setFilme] = useState([]);
+  const [genuri, setGenuri] = useState([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState(null);
   const [filtru, setFiltru] = useState("toate");
@@ -34,10 +41,15 @@ export default function FilmePage() {
 
     async function load() {
       try {
-        const data = await fetchFilme();
+        // cele doua cereri pleaca in paralel
+        const [dateFilme, dateGenuri] = await Promise.all([
+          fetchFilme(),
+          fetchGenuri(),
+        ]);
 
         if (!ignore) {
-          setFilme(data);
+          setFilme(dateFilme);
+          setGenuri(dateGenuri);
         }
       } catch (err) {
         if (!ignore) {
@@ -62,7 +74,7 @@ export default function FilmePage() {
   /* Întâi serverul, apoi state-ul: pe ecran ajunge doar ce s-a salvat. */
   async function handleAdd(film) {
     const creat = await createFilm(film); // serverul întoarce elementul cu id
-    setFilme((prev) => [...prev, creat]);
+    setFilme((prev) => [creat, ...prev]); // cele mai noi primele, ca la server
   }
 
   async function handleToggle(id) {
@@ -131,7 +143,7 @@ export default function FilmePage() {
         <section className="panel">
           <p className="error" role="alert" data-testid="error">
             {error}. Verifică dacă serverul este pornit cu{" "}
-            <code>npm run api</code>.
+            <code>npm run dev</code> în <code>backend</code>.
           </p>
         </section>
       )}
@@ -175,7 +187,7 @@ export default function FilmePage() {
                 {heroFilm.nota && (
                   <span className={styles.nota}>★ {heroFilm.nota}</span>
                 )}
-                {heroFilm.genuri && <span>{heroFilm.genuri}</span>}
+                {heroFilm.gen_nume && <span>{heroFilm.gen_nume}</span>}
                 {heroFilm.adaugat && (
                   <span>Adăugat {acumZile(heroFilm.adaugat)}</span>
                 )}
@@ -235,7 +247,7 @@ export default function FilmePage() {
           )}
 
           {/* FORMULAR ADĂUGARE */}
-          <FilmForm onAdd={handleAdd} />
+          <FilmForm genuri={genuri} onSubmit={handleAdd} />
 
           {filme.length === 0 ? (
             <p className="empty-state" role="status" data-testid="empty">

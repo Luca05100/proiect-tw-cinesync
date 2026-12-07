@@ -49,15 +49,15 @@ export function valideazaFilm(body, { partial = false } = {}) {
   }
 
   // Campuri text optionale
-  for (const camp of ["poza", "descriere", "genuri"]) {
+  for (const camp of ["poza", "descriere"]) {
     if (body[camp] !== undefined) {
       if (typeof body[camp] !== "string") {
         erori.push(`${camp} trebuie sa fie text`);
       } else if (camp === "poza" && body.poza.trim() !== "" &&
           !/^(https?:\/\/|\/)\S+$/i.test(body.poza.trim())) {
         erori.push("poza trebuie sa fie o adresa valida");
-      } else if (body[camp].trim() !== "") {
-        date[camp] = body[camp].trim();
+      } else {
+        date[camp] = body[camp].trim() || null;
       }
     }
   }
@@ -65,11 +65,23 @@ export function valideazaFilm(body, { partial = false } = {}) {
   // Campuri numerice optionale
   for (const camp of ["nota", "durata", "sezoane"]) {
     if (body[camp] !== undefined) {
-      if (typeof body[camp] !== "number" || !Number.isFinite(body[camp]) || body[camp] < 0) {
+      if (body[camp] === null) {
+        date[camp] = null;
+      } else if (typeof body[camp] !== "number" || !Number.isFinite(body[camp]) || body[camp] < 0) {
         erori.push(`${camp} trebuie sa fie un numar pozitiv`);
       } else {
         date[camp] = body[camp];
       }
+    }
+  }
+
+  // null sau lipsa inseamna fara gen
+  if (!partial || body.gen_id !== undefined) {
+    const g = body.gen_id ?? null;
+    if (g !== null && (!Number.isInteger(g) || g <= 0)) {
+      erori.push("gen_id trebuie sa fie un id valid sau null");
+    } else {
+      date.gen_id = g;
     }
   }
 

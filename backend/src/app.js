@@ -1,6 +1,7 @@
 import express from "express";
 import cors from "cors";
 import filmeRouter from "./routes/filme.js";
+import genuriRouter from "./routes/genuri.js";
 
 const app = express();
 
@@ -16,6 +17,7 @@ app.get("/health", (req, res) => {
 });
 
 app.use("/filme", filmeRouter);
+app.use("/genuri", genuriRouter);
 
 // Ruta necunoscuta
 app.use((req, res) => {
@@ -24,6 +26,10 @@ app.use((req, res) => {
 
 // Tratare centralizata a erorilor (include JSON invalid din body)
 app.use((err, req, res, next) => {
+  // gen_id inexistent: cheie straina invalida
+  if (err.code === "ER_NO_REFERENCED_ROW_2") {
+    return res.status(400).json({ error: "Genul nu exista" });
+  }
   console.error(err);
   const status = err.status || 500;
   res.status(status).json({ error: status === 500 ? "Eroare interna" : err.message });

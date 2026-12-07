@@ -39,9 +39,63 @@ Movies can be added from the page. The form (`FilmForm`) is controlled and valid
 Three pages behind React Router: the list (`/`), a detail page at `/filme/:id` that fetches exactly one item from the API, and an about page (`/despre`), plus a 404 page for unknown addresses. A shared `Layout` (header with `NavLink`, `Outlet`, footer) wraps every page. Component styles moved to CSS Modules (`*.module.css` next to each component); `index.css` keeps only the colour variables and the shared classes.
 
 ## Stage 9: own backend
-json-server is gone. The API is an Express server in `backend/`, with REST routes (`/filme`), server side validation and CORS. Data is still kept in memory and resets on restart.
+json-server is gone. The API is an Express server in `backend/`, with REST routes (`/filme`), server side validation and CORS. Data is kept in memory and resets on restart (moved to MariaDB in Stage 10).
+
+## Stage 10: MariaDB and full CRUD
+The data no longer lives in the server memory. MariaDB 11.4 runs in a Docker container (`docker-compose.yml`) and keeps its files in the `db_data` volume, so nothing is lost on restart. The backend talks to it through a `mysql2` connection pool and uses only parameterized queries (`?`), so client values never become SQL text.
+
+### Database schema
+Three tables in `database/schema.sql`, run automatically by the container on the first start:
+| Table | Purpose | Notes |
+| ----------- | ------------ | ------------------------------------ |
+| `users` | owners of the items | filled in Stage 11; for now one demo user (id 1) |
+| `genuri` | genres (SF, Drama, Horror, Natura, Actiune, Comedie) | `nume` is unique |
+| `filme` | the movies, shows and documentaries | `user_id` -> `users` (`ON DELETE CASCADE`), `gen_id` -> `genuri` (`ON DELETE SET NULL`), `tip ENUM('film','serial','documentar')`, `vazut BOOLEAN` |
+
+Notes:
+- `vazut` is stored as 0/1 and converted back to `true`/`false` by `mapFilm`.
+- `nota` is `DECIMAL`, which the driver returns as text, so `mapFilm` also converts it to a number.
+- The `ENUM` values must match `TIPURI` in `backend/src/validation.js` and in `frontend/src/constants.js`.
+- The old free text `genuri` field became the `gen_id` foreign key; the API returns `gen_id` and, through the JOIN, `gen_nume`.
+
+### Backend
+- `src/db.js`: the connection pool, configured from `backend/.env`.
+- `src/server.js`: loads `.env` with `dotenv`, runs `SELECT 1` and exits with a clear message if the database is down.
+- `src/routes/filme.js`: rewritten on SQL. `SELECT_FILM` is a `LEFT JOIN genuri`, reused by the list, the detail and after every insert/update, so the response always contains `gen_nume`. Every query is filtered by `user_id`. For `PATCH`, the column names come from the keys accepted by `valideazaFilm`, never from the request, and the values stay parameters.
+- `src/routes/genuri.js`: `GET /genuri`, the list used by the form select.
+- `src/app.js`: the foreign key error `ER_NO_REFERENCED_ROW_2` (for example `gen_id` 99) becomes a `400`, not a `500`.
+- `src/validation.js`: `gen_id` must be a positive integer or `null`; empty optional texts are stored as `NULL`.
+
+### Frontend
+- `FilmForm` is reused for adding and editing (`initial`, `onSubmit`, `submitLabel`, `resetDupaSalvare`, `arataStatus`) and has a genre select (`""` becomes `null`, anything else `Number(...)`).
+- `FilmDetaliuPage` has two modes: display and edit. Save sends a `PATCH`; delete asks for confirmation and goes back to the list. New `data-testid` attributes: `detail-edit`, `detail-delete`, `form-gen_id`, `form-vazut`.
+- `FilmePage` loads movies and genres in parallel (`Promise.all`); a new movie goes first in the list, like the server orders it (newest first).
+- `FilmCard` shows the genre next to the type badge.
+- `tw.json` got `gen_id` in `sample` and `"categories": "genuri"`.
+
+### Run the database
+    cp .env.example .env                 # then change the passwords
+    cp backend/.env.example backend/.env # same user, password, name and port
+    docker compose up -d                 # start the database
+    docker compose ps                    # wait for "healthy"
+    docker compose down                  # stop, data is kept
+    docker compose down -v               # stop and reset to the data in schema.sql
+
+There are two `.env` files: the one in the root is read by Docker when it creates the database, `backend/.env` is read by the server. `DB_USER`, `DB_PASSWORD`, `DB_NAME` and `DB_PORT` must be identical in both. The app connects with a dedicated user, never with `root`. If `schema.sql` changes, run `docker compose down -v` first, because the script only runs on an empty volume.
+
+### Manual checks
+    curl -X POST localhost:3001/filme -H "Content-Type: application/json" -d '{"titlu":"Lab","an":2020,"gen_id":99}'
+    -> 400 {"error":"Genul nu exista"}
+    curl -X POST localhost:3001/filme -H "Content-Type: application/json" -d "{\"titlu\":\"x'); DROP TABLE filme; --\",\"an\":2020}"
+    -> 201, the title is saved as plain text and the table still exists
+    curl localhost:3001/filme/1%20OR%201=1
+    -> 400 Id invalid
+
+Persistence: add a movie, stop and start the Node server, refresh; then `docker compose down` and `docker compose up -d`: the movie is still there. After `docker compose down -v` only the three seed movies are back.
 
 ## How to run
+    cp .env.example .env && cp backend/.env.example backend/.env
+    docker compose up -d                        # database, wait for healthy
     cd backend && npm install && npm run dev    # terminal 1, port 3001
     cd frontend && npm install && npm run dev   # terminal 2, port 5173
 
@@ -59,7 +113,8 @@ Then open `http://localhost:5173`. Quick check: `http://localhost:3001/health`.
 - [x] Stage 7: form and validation
 - [x] Stage 8: routing and detail page
 - [x] Stage 9: own backend with Express
-- [ ] Stage 10: MariaDB and full CRUD
+- [x] Stage 10: MariaDB and full CRUD
+- [ ] Stage 11: authentication with JWT
 
 ## AI usage
 Used Google Gemini for visual styling adaptation (Netflix-style dark theme), pure JavaScript array methods and immutability verification in Stage 2, Vite/React setup in Stage 3, and component validation for Stage 4. Full details are documented in `ai-log/`.
@@ -149,3 +204,17 @@ Used Google Gemini for visual styling adaptation (Netflix-style dark theme), pur
 | S8-R6 | data-testid attributes from tables 7.3 and 8.2; detail route `/<resource>/:id` | [`FilmCard.jsx L12`](https://github.com/Luca05100/proiect-tw-cinesync/blob/2cafc591d0f25dcd0f379290110a0a0c7f7cfc2a/frontend/src/components/FilmCard.jsx#L12), [`FilmDetaliuPage.jsx L61`](https://github.com/Luca05100/proiect-tw-cinesync/blob/2cafc591d0f25dcd0f379290110a0a0c7f7cfc2a/frontend/src/pages/FilmDetaliuPage.jsx#L61), [`App.jsx L15`](https://github.com/Luca05100/proiect-tw-cinesync/blob/2cafc591d0f25dcd0f379290110a0a0c7f7cfc2a/frontend/src/App.jsx#L15) | search `data-testid` in code |
 | S8-R7 | README Stage 8 section + AI log | [`README.MD`](https://github.com/Luca05100/proiect-tw-cinesync/blob/2cafc591d0f25dcd0f379290110a0a0c7f7cfc2a/README.MD#L38), [`stage-08.md`](https://github.com/Luca05100/proiect-tw-cinesync/blob/2cafc591d0f25dcd0f379290110a0a0c7f7cfc2a/ai-log/stage-08.md) | read |
 | S8-R8 | commit "Stage 8" pushed | [Stage 8 commit](https://github.com/Luca05100/proiect-tw-cinesync/commit/9fd0984eb60d0d885d28f3cff79b8b8bc4a9b526) | commit history |
+
+### Stage 10 Checklist
+
+| ID | Requirement | Where (permalink) | How to check |
+| :--- | :--- | :--- | :--- |
+| S10-R1 | three tables with primary and foreign keys | [`schema.sql L14-L47`](https://github.com/Luca05100/proiect-tw-cinesync/blob/COMMIT_HASH/database/schema.sql#L14-L47) | read |
+| S10-R2 | data survives server and container restart | [`docker-compose.yml L16-L17`](https://github.com/Luca05100/proiect-tw-cinesync/blob/COMMIT_HASH/docker-compose.yml#L16-L17) | add, restart, refresh |
+| S10-R3 | list shows the genre name via JOIN | [`filme.js L11-L18 (SELECT_FILM)`](https://github.com/Luca05100/proiect-tw-cinesync/blob/COMMIT_HASH/backend/src/routes/filme.js#L11-L18) | open the list |
+| S10-R4 | add, edit, toggle, delete from the UI | [`FilmDetaliuPage.jsx L43-L57`](https://github.com/Luca05100/proiect-tw-cinesync/blob/COMMIT_HASH/frontend/src/pages/FilmDetaliuPage.jsx#L43-L57), [`FilmDetaliuPage.jsx L139-L155`](https://github.com/Luca05100/proiect-tw-cinesync/blob/COMMIT_HASH/frontend/src/pages/FilmDetaliuPage.jsx#L139-L155) | try each |
+| S10-R5 | no SQL built from client values | [`filme.js`](https://github.com/Luca05100/proiect-tw-cinesync/blob/COMMIT_HASH/backend/src/routes/filme.js) (all queries use `?`) | search for `${` in queries |
+| S10-R6 | `.env` not on GitHub, app user is not root | [`.gitignore`](https://github.com/Luca05100/proiect-tw-cinesync/blob/COMMIT_HASH/.gitignore), [`backend/.env.example`](https://github.com/Luca05100/proiect-tw-cinesync/blob/COMMIT_HASH/backend/.env.example) | repo file list |
+| S10-R7 | compose up starts the DB, down -v resets it | [`docker-compose.yml`](https://github.com/Luca05100/proiect-tw-cinesync/blob/COMMIT_HASH/docker-compose.yml) | run both |
+| S10-R8 | README Stage 10 section + AI log | [`README.MD`](https://github.com/Luca05100/proiect-tw-cinesync/blob/COMMIT_HASH/README.MD), [`stage-10.md`](https://github.com/Luca05100/proiect-tw-cinesync/blob/COMMIT_HASH/ai-log/stage-10.md) | read |
+| S10-R9 | commit "Stage 10" pushed | [Stage 10 commit](https://github.com/Luca05100/proiect-tw-cinesync/commit/COMMIT_HASH) | commit history |

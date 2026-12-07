@@ -60,3 +60,18 @@
 .formError {
   flex: 1 1 100%;
 }
+
+/* Etapa 10: bifa "Vizionat", pe un singur rand */
+.form .checkbox {
+  flex: 1 1 100%;
+  flex-direction: row;
+  align-items: center;
+  gap: 8px;
+}
+
+.checkbox input {
+  width: 18px;
+  min-height: 0;
+  height: 18px;
+  accent-color: var(--accent);
+}

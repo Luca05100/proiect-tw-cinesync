@@ -47,3 +47,7 @@ export function deleteFilm(id) {
 export function fetchFilm(id) {
   return request(`/filme/${id}`);
 }
+
+export function fetchGenuri() {
+  return request("/genuri");
+}

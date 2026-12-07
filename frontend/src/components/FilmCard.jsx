@@ -38,6 +38,10 @@ export default function FilmCard({ film, onToggle, onDelete }) {
 
           <span className={`badge badge-${tip}`}>{ETICHETE_TIP[tip]}</span>
 
+          {film.gen_nume && (
+            <span className={styles.gen}>{film.gen_nume}</span>
+          )}
+
           {film.an && <span className={styles.year}> {film.an}</span>}
         </div>
       </div>

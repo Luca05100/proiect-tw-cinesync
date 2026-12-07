@@ -1,89 +1,126 @@
 import { Router } from "express";
+import { pool } from "../db.js";
 import { parseId, valideazaFilm } from "../validation.js";
 
 const router = Router();
 
-// Etapa 9: datele stau in memorie si se pierd la repornire
-let filme = [
-  {
-    id: 1, titlu: "Interstellar", vazut: true, tip: "film", an: 2014,
-    poza: "/posters/interstellar.jpg", nota: 8.7, durata: 169,
-    genuri: "SF, Drama", adaugat: "2026-11-10",
-    descriere: "Un grup de exploratori calatoreste printr-o gaura de vierme in cautarea unei noi case pentru omenire.",
-  },
-  {
-    id: 2, titlu: "Stranger Things", vazut: false, tip: "serial", an: 2016,
-    poza: "/posters/stranger-things.jpg", nota: 8.6, durata: 50, sezoane: 4,
-    genuri: "SF, Horror", adaugat: "2026-11-19",
-    descriere: "Un grup de copii dintr-un orasel din Indiana da peste forte supranaturale dupa disparitia unui prieten.",
-  },
-  {
-    id: 3, titlu: "Planeta Pamant", vazut: false, tip: "documentar", an: 2006,
-    poza: "/posters/planeta-pamant.jpg", nota: 9.4, durata: 50, sezoane: 1,
-    genuri: "Natura, Documentar", adaugat: "2026-11-15",
-    descriere: "Un tur spectaculos al planetei, de la pesteri adanci la paduri si desert.",
-  },
-];
-let nextId = 4;
+// Etapa 10: utilizator demo fix. Etapa 11 il inlocuieste cu id-ul din token.
+const DEMO_USER_ID = 1;
 
-// Valideaza :id si cauta elementul, sau raspunde cu 400 / 404
-function gasesteIndex(req, res) {
+// LEFT JOIN pastreaza si filmele fara gen
+const SELECT_FILM = `
+  SELECT f.id, f.titlu, f.tip, f.an, f.vazut, f.poza, f.descriere, f.nota,
+         f.durata, f.sezoane, f.gen_id, g.nume AS gen_nume,
+         DATE_FORMAT(f.created_at, '%Y-%m-%d') AS adaugat
+  FROM filme f
+  LEFT JOIN genuri g ON g.id = f.gen_id
+`;
+
+// BOOLEAN vine ca 0/1, iar DECIMAL ca text
+function mapFilm(row) {
+  return {
+    ...row,
+    vazut: Boolean(row.vazut),
+    nota: row.nota === null ? null : Number(row.nota),
+  };
+}
+
+async function getFilm(id, userId) {
+  const [rows] = await pool.query(
+    `${SELECT_FILM} WHERE f.id = ? AND f.user_id = ?`,
+    [id, userId]
+  );
+  return rows.length ? mapFilm(rows[0]) : null;
+}
+
+// Valideaza :id si incarca filmul, sau raspunde cu 400 / 404
+async function incarcaFilm(req, res) {
   const id = parseId(req.params.id);
   if (!id) {
     res.status(400).json({ error: "Id invalid" });
-    return -1;
+    return null;
   }
-  const index = filme.findIndex((f) => f.id === id);
-  if (index === -1) {
+  const film = await getFilm(id, DEMO_USER_ID);
+  if (!film) {
     res.status(404).json({ error: "Filmul nu exista" });
+    return null;
   }
-  return index;
+  return film;
 }
 
 // GET /filme
-router.get("/", (req, res) => {
-  res.json(filme);
+router.get("/", async (req, res) => {
+  const [rows] = await pool.query(
+    `${SELECT_FILM} WHERE f.user_id = ? ORDER BY f.created_at DESC, f.id DESC`,
+    [DEMO_USER_ID]
+  );
+  res.json(rows.map(mapFilm));
 });
 
 // GET /filme/:id
-router.get("/:id", (req, res) => {
-  const index = gasesteIndex(req, res);
-  if (index === -1) return;
-  res.json(filme[index]);
+router.get("/:id", async (req, res) => {
+  const film = await incarcaFilm(req, res);
+  if (film) res.json(film);
 });
 
 // POST /filme
-router.post("/", (req, res) => {
+router.post("/", async (req, res) => {
   const { erori, date } = valideazaFilm(req.body ?? {});
   if (erori.length > 0) {
     return res.status(400).json({ error: erori.join("; ") });
   }
-  const film = {
-    id: nextId++,
-    ...date,
-    adaugat: new Date().toISOString().slice(0, 10),
-  };
-  filme.push(film);
-  res.status(201).json(film);
+  const [result] = await pool.query(
+    `INSERT INTO filme
+       (user_id, gen_id, titlu, tip, an, vazut, poza, descriere, nota, durata, sezoane)
+     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+    [
+      DEMO_USER_ID,
+      date.gen_id ?? null,
+      date.titlu,
+      date.tip,
+      date.an,
+      date.vazut,
+      date.poza ?? null,
+      date.descriere ?? null,
+      date.nota ?? null,
+      date.durata ?? null,
+      date.sezoane ?? null,
+    ]
+  );
+  res.status(201).json(await getFilm(result.insertId, DEMO_USER_ID));
 });
 
 // PATCH /filme/:id (modificare partiala)
-router.patch("/:id", (req, res) => {
-  const index = gasesteIndex(req, res);
-  if (index === -1) return;
+router.patch("/:id", async (req, res) => {
+  const film = await incarcaFilm(req, res);
+  if (!film) return;
+
   const { erori, date } = valideazaFilm(req.body ?? {}, { partial: true });
   if (erori.length > 0) {
     return res.status(400).json({ error: erori.join("; ") });
   }
-  filme[index] = { ...filme[index], ...date };
-  res.json(filme[index]);
+  // Numele coloanelor vin din cheile validate, nu direct de la client
+  const coloane = Object.keys(date);
+  if (coloane.length === 0) {
+    return res.status(400).json({ error: "Nimic de actualizat" });
+  }
+  const set = coloane.map((col) => `${col} = ?`).join(", ");
+  await pool.query(`UPDATE filme SET ${set} WHERE id = ? AND user_id = ?`, [
+    ...coloane.map((col) => date[col]),
+    film.id,
+    DEMO_USER_ID,
+  ]);
+  res.json(await getFilm(film.id, DEMO_USER_ID));
 });
 
 // DELETE /filme/:id
-router.delete("/:id", (req, res) => {
-  const index = gasesteIndex(req, res);
-  if (index === -1) return;
-  filme.splice(index, 1);
+router.delete("/:id", async (req, res) => {
+  const film = await incarcaFilm(req, res);
+  if (!film) return;
+  await pool.query("DELETE FROM filme WHERE id = ? AND user_id = ?", [
+    film.id,
+    DEMO_USER_ID,
+  ]);
   res.status(204).end();
 });
 

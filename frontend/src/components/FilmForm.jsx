@@ -5,13 +5,32 @@ import styles from "./FilmForm.module.css";
 const TITLU_MAX = 100;
 const AN_MIN = 1900;
 
-// Formular controlat: state-ul React este sursa de adevăr pentru câmpuri
-export default function FilmForm({ onAdd }) {
-  const [titlu, setTitlu] = useState("");
-  const [tip, setTip] = useState("film");
-  const [an, setAn] = useState("");
-  const [poza, setPoza] = useState("");
-  const [descriere, setDescriere] = useState("");
+const GOL = {
+  titlu: "",
+  tip: "film",
+  an: "",
+  poza: "",
+  descriere: "",
+  gen_id: null,
+  vazut: false,
+};
+
+// Folosit si la adaugare (pagina cu lista), si la editare (pagina de detaliu)
+export default function FilmForm({
+  genuri = [],
+  initial = GOL,
+  onSubmit,
+  submitLabel = "Adaugă filmul",
+  resetDupaSalvare = true,
+  arataStatus = false,
+}) {
+  const [titlu, setTitlu] = useState(initial.titlu);
+  const [tip, setTip] = useState(initial.tip);
+  const [an, setAn] = useState(String(initial.an));
+  const [poza, setPoza] = useState(initial.poza ?? "");
+  const [descriere, setDescriere] = useState(initial.descriere ?? "");
+  const [genId, setGenId] = useState(initial.gen_id);
+  const [vazut, setVazut] = useState(initial.vazut);
   const [eroare, setEroare] = useState("");
   const [trimite, setTrimite] = useState(false);
 
@@ -32,10 +51,10 @@ export default function FilmForm({ onAdd }) {
       return `Anul trebuie să fie între ${AN_MIN} și ${anCurent}.`;
     }
 
-    // Poza este optionala, dar daca exista trebuie sa fie adresa http(s)
+    // Poza este optionala: adresa http(s) sau cale locala (/posters/...)
     const pozaText = poza.trim();
-    if (pozaText !== "" && !/^https?:\/\/\S+$/i.test(pozaText)) {
-      return "Poza trebuie să fie o adresă care începe cu http:// sau https://.";
+    if (pozaText !== "" && !/^(https?:\/\/|\/)\S+$/i.test(pozaText)) {
+      return "Poza trebuie să fie o adresă care începe cu http://, https:// sau /.";
     }
 
     return "";
@@ -56,22 +75,26 @@ export default function FilmForm({ onAdd }) {
     setTrimite(true);
 
     try {
-      await onAdd({
+      await onSubmit({
         titlu: titlu.trim(),
         tip,
         an: Number(an.trim()),
-        vazut: false,
-        // Campurile optionale se trimit doar daca au fost completate
-        ...(poza.trim() && { poza: poza.trim() }),
-        ...(descriere.trim() && { descriere: descriere.trim() }),
+        vazut,
+        gen_id: genId,
+        poza: poza.trim(),
+        descriere: descriere.trim(),
       });
 
       // Golim câmpurile doar după ce serverul a confirmat salvarea
-      setTitlu("");
-      setTip("film");
-      setAn("");
-      setPoza("");
-      setDescriere("");
+      if (resetDupaSalvare) {
+        setTitlu(GOL.titlu);
+        setTip(GOL.tip);
+        setAn(GOL.an);
+        setPoza(GOL.poza);
+        setDescriere(GOL.descriere);
+        setGenId(GOL.gen_id);
+        setVazut(GOL.vazut);
+      }
     } catch (err) {
       setEroare(err instanceof Error ? err.message : "Salvarea a eșuat.");
     } finally {
@@ -127,6 +150,25 @@ export default function FilmForm({ onAdd }) {
         />
       </label>
 
+      <label>
+        Gen
+        {/* valorile din select sunt text: "" devine null, restul numar */}
+        <select
+          value={genId ?? ""}
+          onChange={(e) =>
+            setGenId(e.target.value === "" ? null : Number(e.target.value))
+          }
+          data-testid="form-gen_id"
+        >
+          <option value="">Fără gen</option>
+          {genuri.map((g) => (
+            <option key={g.id} value={g.id}>
+              {g.nume}
+            </option>
+          ))}
+        </select>
+      </label>
+
       <label className={styles.lat}>
         Poză (adresă URL, opțional)
         <input
@@ -148,13 +190,25 @@ export default function FilmForm({ onAdd }) {
         />
       </label>
 
+      {arataStatus && (
+        <label className={styles.checkbox}>
+          <input
+            type="checkbox"
+            checked={vazut}
+            onChange={(e) => setVazut(e.target.checked)}
+            data-testid="form-vazut"
+          />
+          Vizionat
+        </label>
+      )}
+
       <button
         type="submit"
         className="btn"
         disabled={trimite}
         data-testid="form-submit"
       >
-        {trimite ? "Se salvează..." : "Adaugă filmul"}
+        {trimite ? "Se salvează..." : submitLabel}
       </button>
 
       {eroare && (

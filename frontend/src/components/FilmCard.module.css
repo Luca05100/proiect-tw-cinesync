@@ -180,3 +180,14 @@
   color: var(--serial);
   text-shadow: 0 0 10px var(--serial-glow);
 }
+
+/* Etapa 10: eticheta genului, langa badge-ul de tip */
+.gen {
+  display: inline-block;
+  margin-left: 6px;
+  padding: 1px 8px;
+  border: 1px solid var(--border);
+  border-radius: 999px;
+  color: var(--muted);
+  font-size: 0.75rem;
+}
