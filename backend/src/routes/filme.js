@@ -4,8 +4,8 @@ import { parseId, valideazaFilm } from "../validation.js";
 
 const router = Router();
 
-// Etapa 10: utilizator demo fix. Etapa 11 il inlocuieste cu id-ul din token.
-const DEMO_USER_ID = 1;
+// Regula de proprietate: fiecare interogare filtreaza dupa req.user.id,
+// adica dupa id-ul din token, niciodata dupa un user_id trimis de client.
 
 // LEFT JOIN pastreaza si filmele fara gen
 const SELECT_FILM = `
@@ -40,7 +40,7 @@ async function incarcaFilm(req, res) {
     res.status(400).json({ error: "Id invalid" });
     return null;
   }
-  const film = await getFilm(id, DEMO_USER_ID);
+  const film = await getFilm(id, req.user.id);
   if (!film) {
     res.status(404).json({ error: "Filmul nu exista" });
     return null;
@@ -52,7 +52,7 @@ async function incarcaFilm(req, res) {
 router.get("/", async (req, res) => {
   const [rows] = await pool.query(
     `${SELECT_FILM} WHERE f.user_id = ? ORDER BY f.created_at DESC, f.id DESC`,
-    [DEMO_USER_ID]
+    [req.user.id]
   );
   res.json(rows.map(mapFilm));
 });
@@ -74,7 +74,7 @@ router.post("/", async (req, res) => {
        (user_id, gen_id, titlu, tip, an, vazut, poza, descriere, nota, durata, sezoane)
      VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
     [
-      DEMO_USER_ID,
+      req.user.id,
       date.gen_id ?? null,
       date.titlu,
       date.tip,
@@ -87,7 +87,7 @@ router.post("/", async (req, res) => {
       date.sezoane ?? null,
     ]
   );
-  res.status(201).json(await getFilm(result.insertId, DEMO_USER_ID));
+  res.status(201).json(await getFilm(result.insertId, req.user.id));
 });
 
 // PATCH /filme/:id (modificare partiala)
@@ -108,9 +108,9 @@ router.patch("/:id", async (req, res) => {
   await pool.query(`UPDATE filme SET ${set} WHERE id = ? AND user_id = ?`, [
     ...coloane.map((col) => date[col]),
     film.id,
-    DEMO_USER_ID,
+    req.user.id,
   ]);
-  res.json(await getFilm(film.id, DEMO_USER_ID));
+  res.json(await getFilm(film.id, req.user.id));
 });
 
 // DELETE /filme/:id
@@ -119,7 +119,7 @@ router.delete("/:id", async (req, res) => {
   if (!film) return;
   await pool.query("DELETE FROM filme WHERE id = ? AND user_id = ?", [
     film.id,
-    DEMO_USER_ID,
+    req.user.id,
   ]);
   res.status(204).end();
 });

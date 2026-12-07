@@ -2,6 +2,8 @@ import express from "express";
 import cors from "cors";
 import filmeRouter from "./routes/filme.js";
 import genuriRouter from "./routes/genuri.js";
+import authRouter from "./routes/auth.js";
+import { requireAuth } from "./middleware/auth.js";
 
 const app = express();
 
@@ -16,7 +18,10 @@ app.get("/health", (req, res) => {
   res.json({ status: "ok" });
 });
 
-app.use("/filme", filmeRouter);
+app.use("/auth", authRouter);
+
+// Tot ce e sub /filme cere un token valid
+app.use("/filme", requireAuth, filmeRouter);
 app.use("/genuri", genuriRouter);
 
 // Ruta necunoscuta

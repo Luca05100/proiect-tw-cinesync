@@ -47,9 +47,12 @@ CREATE TABLE filme (
 INSERT INTO genuri (nume) VALUES
   ('SF'), ('Drama'), ('Horror'), ('Natura'), ('Actiune'), ('Comedie');
 
--- Utilizator demo; autentificarea vine in Etapa 11
-INSERT INTO users (id, nume, email, parola_hash)
-VALUES (1, 'Utilizator Demo', 'demo@cinesync.local', 'not-set-until-s11');
+-- Utilizatori demo, parola pentru amandoi: parola123 (hash bcrypt, cost 10)
+INSERT INTO users (id, nume, email, parola_hash) VALUES
+  (1, 'Luca Demo', 'luca@cinesync.local',
+   '$2b$10$FDYm/i2eSmkaX2wG9qNgX.vK554U3a2jhVeM0ry1iLwqvQIxTO7De'),
+  (2, 'Gabriel Demo', 'gabriel@cinesync.local',
+   '$2b$10$FDYm/i2eSmkaX2wG9qNgX.vK554U3a2jhVeM0ry1iLwqvQIxTO7De');
 
 INSERT INTO filme
   (user_id, gen_id, titlu, tip, an, vazut, poza, descriere, nota, durata, sezoane, created_at)
@@ -62,4 +65,10 @@ VALUES
    8.6, 50, 4, '2026-11-19 12:00:00'),
   (1, 4, 'Planeta Pamant', 'documentar', 2006, FALSE, '/posters/planeta-pamant.jpg',
    'Un tur spectaculos al planetei, de la pesteri adanci la paduri si desert.',
-   9.4, 50, 1, '2026-11-15 12:00:00');
+   9.4, 50, 1, '2026-11-15 12:00:00'),
+  (2, 5, 'John Wick', 'film', 2014, FALSE, NULL,
+   'Un fost asasin iese din retragere pentru a se razbuna.',
+   7.4, 101, NULL, '2026-11-12 12:00:00'),
+  (2, 6, 'The Office', 'serial', 2005, TRUE, NULL,
+   'Viata de zi cu zi a angajatilor unei firme de hartie.',
+   9.0, 22, 9, '2026-11-18 12:00:00');
