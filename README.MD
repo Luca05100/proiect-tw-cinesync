@@ -93,13 +93,69 @@ There are two `.env` files: the one in the root is read by Docker when it create
 
 Persistence: add a movie, stop and start the Node server, refresh; then `docker compose down` and `docker compose up -d`: the movie is still there. After `docker compose down -v` only the three seed movies are back.
 
+## Stage 11: authentication with JWT
+Users can register, log in and log out. Passwords are stored only as bcrypt hashes, protected routes check a JWT, and every movie belongs to the user who created it: two users see completely separate lists. Security lives on the server, the interface only reflects it.
+
+Demo accounts (password for both: `parola123`):
+- `luca@cinesync.local` (3 movies)
+- `gabriel@cinesync.local` (2 movies)
+
+### How it works
+    POST /auth/login {email, parola}  ->  { token, user }
+    GET  /filme   Authorization: Bearer <token>
+    server: verifies the signature -> req.user = { id } -> WHERE user_id = ?
+
+### Backend
+- `src/routes/auth.js`: `POST /auth/register` (name, email, password of at least 8 characters; `409` for a duplicate email), `POST /auth/login` and `GET /auth/me`. Passwords use `bcryptjs` (cost 10); the hash never leaves the server (`userPublic`). Login answers `401` with the same message for a wrong password and for an unknown email, so existing accounts cannot be discovered.
+- `src/middleware/auth.js`: `requireAuth` reads `Authorization: Bearer <token>`, verifies it with `JWT_SECRET` and sets `req.user`. Missing, invalid or expired token gives `401`.
+- `src/app.js`: `/auth` is public, everything under `/filme` goes through `requireAuth`. `/genuri` stays public (shared list for the form select).
+- `src/routes/filme.js`: the ownership rule. The id of the owner is always `req.user.id` (list, read by id, insert, update, delete), never a `user_id` from the body, the URL or the query. A movie of another user gives `404`, not `403`, so even its existence is not confirmed.
+- `src/server.js`: the server refuses to start without `JWT_SECRET` of at least 32 characters.
+- `database/schema.sql`: two demo users with bcrypt hashes and different movies for each.
+
+### Frontend
+- `api.js`: the token is kept in `localStorage`, sent automatically on every request, and a `401` on a protected route logs the user out.
+- `auth/AuthContext.jsx`: current user, `login`, `register`, `logout`. On start, a saved token is checked with `/auth/me`, so a refresh keeps the session and an expired token ends it silently.
+- `auth/ProtectedRoute.jsx`: sends visitors to `/login` and remembers the requested page, so after login the user lands exactly there.
+- `pages/LoginPage.jsx`, `pages/RegisterPage.jsx`, `pages/AuthForm.module.css`: controlled forms, server errors are shown (for example the `409`).
+- `components/Layout.jsx`: the name of the user and the logout button for logged in users; Login and Register links for visitors.
+- New `data-testid` attributes: `login-email`, `login-password`, `login-submit`, `login-error`, `logout`.
+- The list, the detail page and the statistics page are private; the about page, login and register are public.
+
+### Configuration
+`backend/.env` needs two new variables (see `backend/.env.example`):
+
+    JWT_SECRET=<long random string>
+    JWT_EXPIRES_IN=2h
+
+Generate a secret with:
+
+    node -e "console.log(require('crypto').randomBytes(48).toString('hex'))"
+
+The value from `.env.example` is public on GitHub and must never be used as a real secret. The schema changed, so reset the database once: `docker compose down -v`, then `docker compose up -d`.
+
+### Manual checks
+    TOKEN=$(curl -s -X POST localhost:3001/auth/login -H "Content-Type: application/json" \
+      -d '{"email":"luca@cinesync.local","parola":"parola123"}' \
+      | node -pe "JSON.parse(require('fs').readFileSync(0)).token")
+    curl localhost:3001/filme                                      # 401
+    curl -H "Authorization: Bearer $TOKEN" localhost:3001/filme    # only Luca's movies
+    curl -H "Authorization: Bearer $TOKEN" localhost:3001/filme/4  # Gabriel's movie: 404
+    curl -X DELETE -H "Authorization: Bearer $TOKEN" localhost:3001/filme/4   # 404 too
+
+Passwords in the database start with `$2b$10$`:
+
+    docker compose exec db mariadb -u cinesync -p cinesync -t -e "SELECT id, email, parola_hash FROM users"
+
+Known compromise: the token is stored in `localStorage`, so any script running in the page can read it. Real applications prefer `httpOnly` cookies; for this project the simpler option was chosen.
+
 ## How to run
     cp .env.example .env && cp backend/.env.example backend/.env
     docker compose up -d                        # database, wait for healthy
     cd backend && npm install && npm run dev    # terminal 1, port 3001
     cd frontend && npm install && npm run dev   # terminal 2, port 5173
 
-Then open `http://localhost:5173`. Quick check: `http://localhost:3001/health`.
+Then open `http://localhost:5173` and log in with `luca@cinesync.local` / `parola123`. Quick check: `http://localhost:3001/health`.
 
 *(Note: The static mockup and Stage 2 console logic remain available in `mockup/index.html`.)*
 
@@ -114,7 +170,8 @@ Then open `http://localhost:5173`. Quick check: `http://localhost:3001/health`.
 - [x] Stage 8: routing and detail page
 - [x] Stage 9: own backend with Express
 - [x] Stage 10: MariaDB and full CRUD
-- [ ] Stage 11: authentication with JWT
+- [x] Stage 11: authentication with JWT
+- [ ] Stage 12: Docker Compose
 
 ## AI usage
 Used Google Gemini for visual styling adaptation (Netflix-style dark theme), pure JavaScript array methods and immutability verification in Stage 2, Vite/React setup in Stage 3, and component validation for Stage 4. Full details are documented in `ai-log/`.
@@ -218,3 +275,17 @@ Used Google Gemini for visual styling adaptation (Netflix-style dark theme), pur
 | S10-R7 | compose up starts the DB, down -v resets it | [`docker-compose.yml`](https://github.com/Luca05100/proiect-tw-cinesync/blob/COMMIT_HASH/docker-compose.yml) | run both |
 | S10-R8 | README Stage 10 section + AI log | [`README.MD`](https://github.com/Luca05100/proiect-tw-cinesync/blob/COMMIT_HASH/README.MD), [`stage-10.md`](https://github.com/Luca05100/proiect-tw-cinesync/blob/COMMIT_HASH/ai-log/stage-10.md) | read |
 | S10-R9 | commit "Stage 10" pushed | [Stage 10 commit](https://github.com/Luca05100/proiect-tw-cinesync/commit/COMMIT_HASH) | commit history |
+
+### Stage 11 Checklist
+
+| ID | Requirement | Where (permalink) | How to check |
+| :--- | :--- | :--- | :--- |
+| S11-R1 | register creates an account; password stored only as a bcrypt hash | [`auth.js L27-L56`](https://github.com/Luca05100/proiect-tw-cinesync/blob/COMMIT_HASH11/backend/src/routes/auth.js#L27-L56) | `SELECT parola_hash FROM users` |
+| S11-R2 | wrong login returns 401 with a message that does not say what was wrong | [`auth.js L58-L76`](https://github.com/Luca05100/proiect-tw-cinesync/blob/COMMIT_HASH11/backend/src/routes/auth.js#L58-L76) | wrong password, unknown email |
+| S11-R3 | protected route returns 401 without token | [`app.js L24`](https://github.com/Luca05100/proiect-tw-cinesync/blob/COMMIT_HASH11/backend/src/app.js#L24), [`auth.js (middleware)`](https://github.com/Luca05100/proiect-tw-cinesync/blob/COMMIT_HASH11/backend/src/middleware/auth.js) | curl without header |
+| S11-R4 | two users see different lists | [`filme.js (req.user.id)`](https://github.com/Luca05100/proiect-tw-cinesync/blob/COMMIT_HASH11/backend/src/routes/filme.js) | log in as Luca, then Gabriel |
+| S11-R5 | another user's item gives 404 on read, update and delete | [`filme.js L37-L49 (incarcaFilm)`](https://github.com/Luca05100/proiect-tw-cinesync/blob/COMMIT_HASH11/backend/src/routes/filme.js#L37-L49) | curl with Luca's token on Gabriel's id |
+| S11-R6 | user_id comes only from req.user.id | [`filme.js`](https://github.com/Luca05100/proiect-tw-cinesync/blob/COMMIT_HASH11/backend/src/routes/filme.js) | search for `DEMO_USER_ID`, `req.body.user_id` |
+| S11-R7 | refresh keeps the session, logout closes it | [`AuthContext.jsx L7-L45`](https://github.com/Luca05100/proiect-tw-cinesync/blob/COMMIT_HASH11/frontend/src/auth/AuthContext.jsx#L7-L45) | refresh, then Iesire |
+| S11-R8 | README Stage 11 section + AI log | [`README.MD`](https://github.com/Luca05100/proiect-tw-cinesync/blob/COMMIT_HASH11/README.MD), [`stage-11.md`](https://github.com/Luca05100/proiect-tw-cinesync/blob/COMMIT_HASH11/ai-log/stage-11.md) | read |
+| S11-R9 | commit "Stage 11" pushed | [Stage 11 commit](https://github.com/Luca05100/proiect-tw-cinesync/commit/COMMIT_HASH11) | commit history |
