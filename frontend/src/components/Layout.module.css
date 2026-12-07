@@ -166,3 +166,26 @@
     margin-left: auto;
   }
 }
+
+/* Etapa 11: numele utilizatorului si butonul de iesire */
+.user {
+  padding: 0 8px;
+  font-weight: 600;
+}
+
+.logout {
+  padding: 8px 14px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-small);
+  background: transparent;
+  color: var(--text);
+  font: inherit;
+  font-size: 0.9rem;
+  cursor: pointer;
+  transition: all var(--transition);
+}
+
+.logout:hover {
+  border-color: var(--border-hover);
+  background: var(--surface-soft);
+}
