@@ -278,6 +278,19 @@ Used Google Gemini for visual styling adaptation (Netflix-style dark theme), pur
 | S8-R7 | README Stage 8 section + AI log | [`README.MD`](https://github.com/Luca05100/proiect-tw-cinesync/blob/2cafc591d0f25dcd0f379290110a0a0c7f7cfc2a/README.MD#L38), [`stage-08.md`](https://github.com/Luca05100/proiect-tw-cinesync/blob/2cafc591d0f25dcd0f379290110a0a0c7f7cfc2a/ai-log/stage-08.md) | read |
 | S8-R8 | commit "Stage 8" pushed | [Stage 8 commit](https://github.com/Luca05100/proiect-tw-cinesync/commit/9fd0984eb60d0d885d28f3cff79b8b8bc4a9b526) | commit history |
 
+### Stage 9 Checklist
+
+| ID | Requirement | Where (permalink) | How to check |
+| :--- | :--- | :--- | :--- |
+| S9-R1 | Express server with REST routes for the resource | [`filme.js L43-L88`](https://github.com/Luca05100/proiect-tw-cinesync/blob/f38324e12753191f2307047ab84ef59c21e7d56e/backend/src/routes/filme.js#L43-L88), [`app.js L18`](https://github.com/Luca05100/proiect-tw-cinesync/blob/f38324e12753191f2307047ab84ef59c21e7d56e/backend/src/app.js#L18) | `GET /filme`, `GET /filme/1` |
+| S9-R2 | `POST` validates on the server and answers 400 with a message | [`validation.js L9-L77`](https://github.com/Luca05100/proiect-tw-cinesync/blob/f38324e12753191f2307047ab84ef59c21e7d56e/backend/src/validation.js#L9-L77), [`filme.js L55-L68`](https://github.com/Luca05100/proiect-tw-cinesync/blob/f38324e12753191f2307047ab84ef59c21e7d56e/backend/src/routes/filme.js#L55-L68) | POST with an empty title |
+| S9-R3 | `PATCH` and `DELETE` work; unknown or invalid id gives 404 / 400 | [`filme.js L29-L41`](https://github.com/Luca05100/proiect-tw-cinesync/blob/f38324e12753191f2307047ab84ef59c21e7d56e/backend/src/routes/filme.js#L29-L41), [`filme.js L70-L88`](https://github.com/Luca05100/proiect-tw-cinesync/blob/f38324e12753191f2307047ab84ef59c21e7d56e/backend/src/routes/filme.js#L70-L88) | `PATCH /filme/999`, `DELETE /filme/abc` |
+| S9-R4 | CORS allows the frontend origin | [`app.js L7-L9`](https://github.com/Luca05100/proiect-tw-cinesync/blob/f38324e12753191f2307047ab84ef59c21e7d56e/backend/src/app.js#L7-L9) | open the app, list loads without CORS error |
+| S9-R5 | unknown route returns JSON 404; errors handled in one place | [`app.js L20-L30`](https://github.com/Luca05100/proiect-tw-cinesync/blob/f38324e12753191f2307047ab84ef59c21e7d56e/backend/src/app.js#L20-L30) | `GET /nimic`, invalid JSON body |
+| S9-R6 | frontend reads the server error message; json-server removed | [`api.js L12-L16`](https://github.com/Luca05100/proiect-tw-cinesync/blob/f38324e12753191f2307047ab84ef59c21e7d56e/frontend/src/api.js#L12-L16), [`package.json`](https://github.com/Luca05100/proiect-tw-cinesync/blob/f38324e12753191f2307047ab84ef59c21e7d56e/backend/package.json) | submit an invalid film from the UI |
+| S9-R7 | README Stage 9 section + AI log | [`README.MD`](https://github.com/Luca05100/proiect-tw-cinesync/blob/f38324e12753191f2307047ab84ef59c21e7d56e/README.MD#L41), [`stage-09.md`](https://github.com/Luca05100/proiect-tw-cinesync/blob/f38324e12753191f2307047ab84ef59c21e7d56e/ai-log/stage-09.md) | read |
+| S9-R8 | commit "Stage 9" pushed | [Stage 9 commit](https://github.com/Luca05100/proiect-tw-cinesync/commit/f38324e12753191f2307047ab84ef59c21e7d56e) | commit history |
+
 ### Stage 10 Checklist
 
 | ID | Requirement | Where (permalink) | How to check |
@@ -305,3 +318,16 @@ Used Google Gemini for visual styling adaptation (Netflix-style dark theme), pur
 | S11-R7 | refresh keeps the session, logout closes it | [`AuthContext.jsx L7-L45`](https://github.com/Luca05100/proiect-tw-cinesync/blob/COMMIT_HASH11/frontend/src/auth/AuthContext.jsx#L7-L45) | refresh, then Iesire |
 | S11-R8 | README Stage 11 section + AI log | [`README.MD`](https://github.com/Luca05100/proiect-tw-cinesync/blob/COMMIT_HASH11/README.MD), [`stage-11.md`](https://github.com/Luca05100/proiect-tw-cinesync/blob/COMMIT_HASH11/ai-log/stage-11.md) | read |
 | S11-R9 | commit "Stage 11" pushed | [Stage 11 commit](https://github.com/Luca05100/proiect-tw-cinesync/commit/COMMIT_HASH11) | commit history |
+
+### Stage 12 Checklist
+
+| ID | Requirement | Where (permalink) | How to check |
+| :--- | :--- | :--- | :--- |
+| S12-R1 | on a clean clone, `compose up --build` starts all three services | [`docker-compose.yml`](https://github.com/Luca05100/proiect-tw-cinesync/blob/c89e3dfed6798dfbffdab6759680c04a2be05c1f/docker-compose.yml), [`backend/Dockerfile`](https://github.com/Luca05100/proiect-tw-cinesync/blob/c89e3dfed6798dfbffdab6759680c04a2be05c1f/backend/Dockerfile), [`frontend/Dockerfile`](https://github.com/Luca05100/proiect-tw-cinesync/blob/c89e3dfed6798dfbffdab6759680c04a2be05c1f/frontend/Dockerfile) | clone, `cp .env.example .env`, `docker compose up --build` |
+| S12-R2 | app opens on 8080 and login works | [`docker-compose.yml L30 (CORS_ORIGIN)`](https://github.com/Luca05100/proiect-tw-cinesync/blob/c89e3dfed6798dfbffdab6759680c04a2be05c1f/docker-compose.yml#L30), [`docker-compose.yml L49 (VITE_API_URL)`](https://github.com/Luca05100/proiect-tw-cinesync/blob/c89e3dfed6798dfbffdab6759680c04a2be05c1f/docker-compose.yml#L49) | open localhost:8080, log in |
+| S12-R3 | refresh on a detail page is not a 404 | [`nginx.conf L7-L9 (try_files)`](https://github.com/Luca05100/proiect-tw-cinesync/blob/c89e3dfed6798dfbffdab6759680c04a2be05c1f/frontend/nginx.conf#L7-L9) | refresh `/filme/1` |
+| S12-R4 | data survives `compose down` + `up` | [`docker-compose.yml L15 (db_data)`](https://github.com/Luca05100/proiect-tw-cinesync/blob/c89e3dfed6798dfbffdab6759680c04a2be05c1f/docker-compose.yml#L15) | add a film, `down`, `up -d`, check |
+| S12-R5 | `.env.example` in the repo, `.env` not | [`.env.example`](https://github.com/Luca05100/proiect-tw-cinesync/blob/c89e3dfed6798dfbffdab6759680c04a2be05c1f/.env.example), [`.gitignore L3`](https://github.com/Luca05100/proiect-tw-cinesync/blob/c89e3dfed6798dfbffdab6759680c04a2be05c1f/.gitignore#L3) | repo file list |
+| S12-R6 | `package-lock.json` committed for both projects | [`backend/package-lock.json`](https://github.com/Luca05100/proiect-tw-cinesync/blob/c89e3dfed6798dfbffdab6759680c04a2be05c1f/backend/package-lock.json), [`frontend/package-lock.json`](https://github.com/Luca05100/proiect-tw-cinesync/blob/c89e3dfed6798dfbffdab6759680c04a2be05c1f/frontend/package-lock.json) | repo file list |
+| S12-R7 | README Stage 12 section + AI log | [`README.MD`](https://github.com/Luca05100/proiect-tw-cinesync/blob/c89e3dfed6798dfbffdab6759680c04a2be05c1f/README.MD#L162), [`stage-12.md`](https://github.com/Luca05100/proiect-tw-cinesync/blob/c89e3dfed6798dfbffdab6759680c04a2be05c1f/ai-log/stage-12.md) | read |
+| S12-R8 | commit "Stage 12" pushed | [Stage 12 commit](https://github.com/Luca05100/proiect-tw-cinesync/commit/48a87c629d89c6b60772403f7d8ad05028c6c5c9) | commit history |
