@@ -159,6 +159,21 @@ Then open `http://localhost:5173` and log in with `luca@cinesync.local` / `parol
 
 *(Note: The static mockup and Stage 2 console logic remain available in `mockup/index.html`.)*
 
+## Stage 12: Docker Compose
+The whole app runs with one command: nginx serves the built frontend, Node runs the API, MariaDB keeps the data.
+
+    cp .env.example .env     # then change the passwords and JWT_SECRET
+    docker compose up --build
+
+App: http://localhost:8080 · API: http://localhost:3001
+
+- `backend/Dockerfile`: `node:22-alpine`, `npm ci --omit=dev`, runs as the `node` user.
+- `frontend/Dockerfile`: two steps, Node builds the files, nginx serves them. `VITE_API_URL` is a build argument, because Vite writes it into the JavaScript at build time. It is `http://localhost:3001` (the address seen by the browser), not `http://backend:3001`.
+- `frontend/nginx.conf`: `try_files` sends unknown addresses to `index.html`, so refreshing `/filme/1` is not a 404.
+- `docker-compose.yml`: three services (`db`, `backend`, `frontend`). The backend starts after the database is healthy, uses `DB_HOST: db` and `CORS_ORIGIN` on port 8080. Required secrets use `${VAR:?message}`. The database port is no longer published.
+- `backend/src/server.js`: retries the database connection (10 times, 3 seconds apart) instead of exiting on the first error.
+- `docker compose down` keeps the data, `docker compose down -v` resets it. For development, `npm run dev` still works with `backend/.env`.
+
 ## Status
 - [x] Stage 1: static mockup
 - [x] Stage 2: data logic in JavaScript
@@ -171,7 +186,8 @@ Then open `http://localhost:5173` and log in with `luca@cinesync.local` / `parol
 - [x] Stage 9: own backend with Express
 - [x] Stage 10: MariaDB and full CRUD
 - [x] Stage 11: authentication with JWT
-- [ ] Stage 12: Docker Compose
+- [x] Stage 12: Docker Compose
+- [ ] Stage 13: final presentation
 
 ## AI usage
 Used Google Gemini for visual styling adaptation (Netflix-style dark theme), pure JavaScript array methods and immutability verification in Stage 2, Vite/React setup in Stage 3, and component validation for Stage 4. Full details are documented in `ai-log/`.
